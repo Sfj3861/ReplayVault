@@ -1,0 +1,12 @@
+{
+  "geode": "6.1.0",
+  "gd": {
+    "android": "2.2091",
+    "win": "2.2091"
+  },
+  "id": "marc.replayvault",
+  "name": "ReplayVault",
+  "version": "v0.4.0",
+  "developer": "Marc",
+  "description": "Automatic normal-mode GDR2 recorder with import, per-level replay controls and a read-only victory preview."
+}
