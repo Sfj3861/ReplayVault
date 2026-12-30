@@ -380,7 +380,7 @@ class $modify(ReplayVaultPlayLayer, PlayLayer) {
 };
 
 class $modify(ReplayVaultPauseLayer, PauseLayer) {
-    CCLayerColor* m_replayVaultPanel = nullptr;
+    struct Fields { CCLayerColor* replayVaultPanel = nullptr; };
 
     void customSetup() {
         PauseLayer::customSetup();
@@ -410,9 +410,9 @@ class $modify(ReplayVaultPauseLayer, PauseLayer) {
     }
 
     void toggleReplayVaultPanel() {
-        if (m_replayVaultPanel) {
-            m_replayVaultPanel->removeFromParentAndCleanup(true);
-            m_replayVaultPanel = nullptr;
+        if (m_fields->replayVaultPanel) {
+            m_fields->replayVaultPanel->removeFromParentAndCleanup(true);
+            m_fields->replayVaultPanel = nullptr;
             return;
         }
 
@@ -425,7 +425,7 @@ class $modify(ReplayVaultPauseLayer, PauseLayer) {
         panel->setPosition({(win.width - panelW) / 2.f, (win.height - panelH) / 2.f});
         panel->setZOrder(10001);
         this->addChild(panel);
-        m_replayVaultPanel = panel;
+        m_fields->replayVaultPanel = panel;
 
         auto title = CCLabelBMFont::create("REPLAYVAULT", "bigFont.fnt");
         title->setScale(0.52f);
@@ -477,9 +477,9 @@ class $modify(ReplayVaultPauseLayer, PauseLayer) {
     }
 
     void onReplayVaultClose(CCObject*) {
-        if (m_replayVaultPanel) {
-            m_replayVaultPanel->removeFromParentAndCleanup(true);
-            m_replayVaultPanel = nullptr;
+        if (m_fields->replayVaultPanel) {
+            m_fields->replayVaultPanel->removeFromParentAndCleanup(true);
+            m_fields->replayVaultPanel = nullptr;
         }
     }
 
