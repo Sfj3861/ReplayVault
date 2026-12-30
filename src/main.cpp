@@ -5,6 +5,7 @@
 #include <Geode/modify/EndLevelLayer.hpp>
 #include <Geode/utils/file.hpp>
 #include <Geode/utils/async.hpp>
+#include <Geode/utils/Keyboard.hpp>
 
 #include <gdr/gdr.hpp>
 #include "ReplayStorage.hpp"
@@ -379,68 +380,107 @@ class $modify(ReplayVaultPlayLayer, PlayLayer) {
 };
 
 class $modify(ReplayVaultPauseLayer, PauseLayer) {
+    CCLayerColor* m_replayVaultPanel = nullptr;
+
     void customSetup() {
         PauseLayer::customSetup();
-        auto menu = CCMenu::create();
-        menu->setPosition({
-            CCDirector::sharedDirector()->getWinSize().width / 2.f,
-            CCDirector::sharedDirector()->getWinSize().height / 2.f - 105.f
+
+        // Invisible 44x44 touch target in the bottom-left corner.
+        auto hitbox = CCLayerColor::create(ccc4(255, 255, 255, 255), 44.f, 44.f);
+        hitbox->setOpacity(0);
+        auto accessMenu = CCMenu::create();
+        accessMenu->setPosition({25.f, 25.f});
+        auto accessButton = CCMenuItemSpriteExtra::create(
+            hitbox, this, menu_selector(ReplayVaultPauseLayer::onReplayVaultPanel)
+        );
+        accessMenu->addChild(accessButton);
+        this->addChild(accessMenu, 10000);
+
+        // Keyboard shortcut. This only toggles the panel while the pause layer is active.
+        this->addEventListener(KeyboardInputEvent(), [this](KeyboardInputData& data) {
+            if (data.key == KEY_Y && data.action == KeyboardInputData::Action::Press) {
+                this->toggleReplayVaultPanel();
+            }
+            return false;
         });
-        menu->addChild(replayvault::makeButton(
-            "ReplayVault", this, menu_selector(ReplayVaultPauseLayer::onReplayVaultPanel)
-        ));
-        this->addChild(menu, 100);
     }
 
     void onReplayVaultPanel(CCObject*) {
-        const auto id = replayvault::currentLevelID();
-        if (!id) {
-            replayvault::showReplayStatus("No se ha detectado el nivel actual.");
+        this->toggleReplayVaultPanel();
+    }
+
+    void toggleReplayVaultPanel() {
+        if (m_replayVaultPanel) {
+            m_replayVaultPanel->removeFromParentAndCleanup(true);
+            m_replayVaultPanel = nullptr;
             return;
         }
+
+        const auto win = CCDirector::sharedDirector()->getWinSize();
+        constexpr float panelW = 278.f;
+        constexpr float panelH = 190.f;
+
+        // Fully opaque compact panel, inspired by desktop mod menus.
+        auto panel = CCLayerColor::create(ccc4(24, 27, 34, 255), panelW, panelH);
+        panel->setPosition({(win.width - panelW) / 2.f, (win.height - panelH) / 2.f});
+        panel->setZOrder(10001);
+        this->addChild(panel);
+        m_replayVaultPanel = panel;
+
+        auto title = CCLabelBMFont::create("REPLAYVAULT", "bigFont.fnt");
+        title->setScale(0.52f);
+        title->setAnchorPoint({0.f, 0.5f});
+        title->setPosition({12.f, panelH - 19.f});
+        panel->addChild(title);
+
+        const auto id = replayvault::currentLevelID();
         const bool exists = replayvault::hasReplay(id);
-        std::string message = "Nivel ID: " + std::to_string(id) + "\n";
-        message += exists ? "Replay: guardado\n" : "Replay: todavía no hay archivo\n";
-        message += replayvault::ReplayStorage::isLocked(replayvault::saveRoot(), id)
-            ? "Bloqueo: activado\n" : "Bloqueo: desactivado\n";
-        message += replayvault::ReplayStorage::isPermanent(replayvault::saveRoot(), id)
-            ? "Permanente: sí" : "Permanente: no";
-        replayvault::showReplayStatus(message);
+        std::string status = "LEVEL " + std::to_string(id);
+        status += exists ? "  |  GDR2: SAVED" : "  |  GDR2: EMPTY";
+        status += replayvault::ReplayStorage::isLocked(replayvault::saveRoot(), id) ? "  |  LOCKED" : "";
+        status += replayvault::ReplayStorage::isPermanent(replayvault::saveRoot(), id) ? "  |  PERMANENT" : "";
 
-        if (exists) {
-            auto menu = CCMenu::create();
-            menu->setPosition({
-                CCDirector::sharedDirector()->getWinSize().width / 2.f,
-                CCDirector::sharedDirector()->getWinSize().height / 2.f - 145.f
-            });
-            menu->addChild(replayvault::makeButton(
-                "Vista inputs", this, menu_selector(ReplayVaultPauseLayer::onReplayVaultPreview)
-            ));
-            menu->addChild(replayvault::makeButton(
-                "Bloquear", this, menu_selector(ReplayVaultPauseLayer::onReplayVaultLock)
-            ));
-            menu->addChild(replayvault::makeButton(
-                "Permanente", this, menu_selector(ReplayVaultPauseLayer::onReplayVaultPermanent)
-            ));
-            menu->addChild(replayvault::makeButton(
-                "Botón victoria", this, menu_selector(ReplayVaultPauseLayer::onReplayVaultVictoryToggle)
-            ));
-            menu->addChild(replayvault::makeButton(
-                "Eliminar", this, menu_selector(ReplayVaultPauseLayer::onReplayVaultDelete)
-            ));
-            menu->alignItemsVerticallyWithPadding(5.f);
-            this->addChild(menu, 101);
-        }
+        auto statusLabel = CCLabelBMFont::create(status.c_str(), "chatFont.fnt");
+        statusLabel->setScale(0.43f);
+        statusLabel->setAnchorPoint({0.f, 0.5f});
+        statusLabel->setPosition({12.f, panelH - 43.f});
+        panel->addChild(statusLabel);
 
-        auto importMenu = CCMenu::create();
-        importMenu->setPosition({
-            CCDirector::sharedDirector()->getWinSize().width / 2.f,
-            CCDirector::sharedDirector()->getWinSize().height / 2.f - 205.f
-        });
-        importMenu->addChild(replayvault::makeButton(
-            "Importar .gdr2", this, menu_selector(ReplayVaultPauseLayer::onReplayVaultImport)
+        auto menu = CCMenu::create();
+        menu->setPosition({panelW / 2.f, 78.f});
+        panel->addChild(menu);
+
+        auto add = [&](char const* label, SEL_MenuHandler callback, float x, float y) {
+            auto* button = replayvault::makeButton(label, this, callback);
+            button->setScale(0.58f);
+            button->setPosition({x, y});
+            menu->addChild(button);
+        };
+
+        add("Inputs", menu_selector(ReplayVaultPauseLayer::onReplayVaultPreview), -67.f, 43.f);
+        add(replayvault::ReplayStorage::isLocked(replayvault::saveRoot(), id) ? "Unlock" : "Lock",
+            menu_selector(ReplayVaultPauseLayer::onReplayVaultLock), 67.f, 43.f);
+        add(replayvault::ReplayStorage::isPermanent(replayvault::saveRoot(), id) ? "Unprotect" : "Permanent",
+            menu_selector(ReplayVaultPauseLayer::onReplayVaultPermanent), -67.f, 0.f);
+        add("Import GDR2", menu_selector(ReplayVaultPauseLayer::onReplayVaultImport), 67.f, 0.f);
+        add("Victory button", menu_selector(ReplayVaultPauseLayer::onReplayVaultVictoryToggle), -67.f, -43.f);
+        add("Delete", menu_selector(ReplayVaultPauseLayer::onReplayVaultDelete), 67.f, -43.f);
+
+        auto closeMenu = CCMenu::create();
+        closeMenu->setPosition({panelW - 13.f, panelH - 13.f});
+        auto closeLabel = CCLabelBMFont::create("x", "bigFont.fnt");
+        closeLabel->setScale(0.55f);
+        closeMenu->addChild(CCMenuItemLabel::create(
+            closeLabel, this, menu_selector(ReplayVaultPauseLayer::onReplayVaultClose)
         ));
-        this->addChild(importMenu, 101);
+        panel->addChild(closeMenu);
+    }
+
+    void onReplayVaultClose(CCObject*) {
+        if (m_replayVaultPanel) {
+            m_replayVaultPanel->removeFromParentAndCleanup(true);
+            m_replayVaultPanel = nullptr;
+        }
     }
 
     void onReplayVaultPreview(CCObject*) { replayvault::previewCurrentReplay(); }
@@ -450,7 +490,6 @@ class $modify(ReplayVaultPauseLayer, PauseLayer) {
     void onReplayVaultDelete(CCObject*) { replayvault::deleteCurrentReplay(); }
     void onReplayVaultImport(CCObject*) { replayvault::importReplayForCurrentLevel(); }
 };
-
 class $modify(ReplayVaultEndLevelLayer, EndLevelLayer) {
     void customSetup() {
         EndLevelLayer::customSetup();
