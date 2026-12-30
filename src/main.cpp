@@ -54,7 +54,7 @@ public:
             return;
         }
 
-        if (ReplayStorage::isProtected(Mod::get()->getSaveDir(), m_levelID)) return;
+        if (ReplayStorage::isProtected(std::filesystem::path(Mod::get()->getSaveDir().string()), m_levelID)) return;
 
         m_replay = ReplayFile{};
         m_replay.author = accountName();
@@ -197,7 +197,7 @@ static uint32_t currentLevelID() {
 }
 
 static std::filesystem::path saveRoot() {
-    return Mod::get()->getSaveDir();
+    return std::filesystem::path(Mod::get()->getSaveDir().string());
 }
 
 static bool hasReplay(uint32_t id) {
@@ -217,11 +217,11 @@ static void importReplayForCurrentLevel() {
 
     utils::file::FilePickOptions options;
     options.filters.push_back({"Geometry Dash replay", {"*.gdr2"}});
-    static async::TaskHolder<> pickerTask;
+    static async::TaskHolder<utils::file::PickResult> pickerTask;
     pickerTask.spawn(utils::file::pick(utils::file::PickMode::OpenFile, std::move(options)),
         [id](utils::file::PickResult result) {
             if (result.isErr()) {
-                showReplayStatus("No se pudo abrir el selector de archivos: " + result.unwrapErr().toString());
+                showReplayStatus("No se pudo abrir el selector de archivos: " + result.unwrapErr());
                 return;
             }
             auto selected = std::move(result).unwrap();
@@ -351,8 +351,8 @@ class $modify(ReplayVaultPlayerObject, PlayerObject) {
 };
 
 class $modify(ReplayVaultPlayLayer, PlayLayer) {
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        const bool result = PlayLayer::init(level, useReplay, dontCreateObjects);
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        const bool result = PlayLayer::init(level, dontCreateObjects);
         if (result) replayvault::Recorder::get().begin(this);
         return result;
     }
