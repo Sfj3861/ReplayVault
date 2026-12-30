@@ -1,3 +1,4 @@
+# Rebuild after CMake link-signature fix
 name: Build ReplayVault (Android64)
 
 on:
