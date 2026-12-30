@@ -112,7 +112,7 @@ public:
             return;
         }
 
-        if (ReplayStorage::isProtected(Mod::get()->getSaveDir(), m_levelID)) {
+        if (ReplayStorage::isProtected(std::filesystem::path(Mod::get()->getSaveDir().string()), m_levelID)) {
             log::info("ReplayVault: level {} became protected; keeping old replay", m_levelID);
             return;
         }
@@ -164,7 +164,7 @@ private:
     Recorder() = default;
 
     static std::filesystem::path replayDir() {
-        return Mod::get()->getSaveDir() / "replays";
+        return std::filesystem::path(Mod::get()->getSaveDir().string()) / "replays";
     }
 
     static std::filesystem::path replayPath(uint32_t id) {
