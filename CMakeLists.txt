@@ -18,5 +18,5 @@ add_library(${PROJECT_NAME} SHARED
     src/main.cpp
 )
 
-target_link_libraries(${PROJECT_NAME} PRIVATE libGDR)
+target_link_libraries(${PROJECT_NAME} libGDR)
 setup_geode_mod(${PROJECT_NAME})
